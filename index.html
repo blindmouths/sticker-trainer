@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Sticker Timed Practice</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .display-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 16px;
+      text-align: center;
+      position: relative;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .counter-badge {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-label {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .prompt-text {
+      font-size: clamp(1.75rem, 6vw, 2.6rem);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.3;
+      word-break: break-word;
+      margin-top: 14px;
+      min-height: 1.4em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 14px 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-start { background: var(--green); color: #052e16; }
+    .btn-pause { background: var(--amber); color: #451a03; }
+    .btn-reset { background: var(--red); }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.95rem;
+    }
+
+    input[type="number"] {
+      width: 90px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      text-align: right;
+    }
+
+    input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .slot-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slot-item span {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    select {
+      width: 100%;
+      padding: 8px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    details summary {
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--accent);
+      font-weight: 600;
+      user-select: none;
+    }
+
+    .editors-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .editor-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .editor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .editor-header span:last-child {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      resize: vertical;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="display-card">
+      <div class="status-label" id="statusLabel">Ready</div>
+      <div class="counter-badge" id="countDisplay">0</div>
+      <div class="prompt-text" id="promptDisplay">—</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-start" id="startBtn">Start</button>
+      <button class="btn-pause" id="pauseBtn">Pause</button>
+      <button class="btn-reset" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Timing &amp; Rules</div>
+      <div class="setting-row">
+        <label for="intervalInput">Interval (seconds)</label>
+        <input type="number" id="intervalInput" step="0.05" min="0.05" value="1" />
+      </div>
+      <div class="setting-row">
+        <label for="preventDupes">Prevent same-piece duplicates</label>
+        <input type="checkbox" id="preventDupes" checked />
+      </div>
+      <div class="setting-row">
+        <label for="randomOrder">Random display order</label>
+        <input type="checkbox" id="randomOrder" />
+      </div>
+      <div class="setting-row">
+        <label for="randomEachTime">Random each time (endless)</label>
+        <input type="checkbox" id="randomEachTime" />
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">8 Slot Selectors</div>
+      <div class="slots-grid" id="slotsGrid"></div>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary>Edit Sticker Lists (Corners &amp; Edges)</summary>
+        <div class="editors-split">
+          <div class="editor-col">
+            <div class="editor-header">
+              <span>Corners</span>
+              <span id="cornerCountBadge">24</span>
+            </div>
+            <textarea id="cornersEditor" aria-label="Corners list"></textarea>
+          </div>
+          <div class="editor-col">
+            <div class="editor-header">
+              <span>Edges</span>
+              <span id="edgeCountBadge">24</span>
+            </div>
+            <textarea id="edgesEditor" aria-label="Edges list"></textarea>
+          </div>
+        </div>
+        <div class="hint">
+          One item per line. Add or remove any number of items from either list—changes apply on Reset.
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_CORNERS = [
+      60, 84, 220, 308, 90, 126, 150, 294, 1210, 550, 1694, 1078,
+      585, 819, 2535, 975, 3549, 1911, 7865, 9295, 3575, 11011, 13013, 7007
+    ];
+
+    const DEFAULT_EDGES = [
+      12, 20, 28, 44, 18, 45, 63, 117, 50, 75, 275, 325,
+      98, 147, 539, 637, 242, 605, 847, 1573, 507, 845, 1183, 1859
+    ];
+
+    const STORAGE_KEY = "stickerTrainerState_v2";
+    const SLOT_OPTIONS = ["corner", "edge", "random", "nothing"];
+
+    // DOM Elements
+    const promptDisplay = document.getElementById("promptDisplay");
+    const countDisplay = document.getElementById("countDisplay");
+    const statusLabel = document.getElementById("statusLabel");
+    const intervalInput = document.getElementById("intervalInput");
+    const preventDupesEl = document.getElementById("preventDupes");
+    const randomOrderEl = document.getElementById("randomOrder");
+    const randomEachTimeEl = document.getElementById("randomEachTime");
+    const slotsGrid = document.getElementById("slotsGrid");
+    const cornersEditor = document.getElementById("cornersEditor");
+    const edgesEditor = document.getElementById("edgesEditor");
+    const cornerCountBadge = document.getElementById("cornerCountBadge");
+    const edgeCountBadge = document.getElementById("edgeCountBadge");
+
+    // Runtime state
+    let timerId = null;
+    let isRunning = false;
+    let deck = [];
+    let currentIndex = 0;
+    let endlessCount = 0;
+
+    // Build 8 slot dropdowns
+    const slotSelects = [];
+    for (let i = 0; i < 8; i++) {
+      const wrap = document.createElement("div");
+      wrap.className = "slot-item";
+
+      const label = document.createElement("span");
+      label.textContent = `Slot ${i + 1}`;
+
+      const sel = document.createElement("select");
+      SLOT_OPTIONS.forEach(opt => {
+        const o = document.createElement("option");
+        o.value = opt;
+        o.textContent = opt;
+        sel.appendChild(o);
+      });
+      sel.value = i === 0 ? "corner" : i === 1 ? "edge" : "nothing";
+      sel.addEventListener("change", () => {
+        saveSettings();
+        if (!isRunning) resetSession();
+      });
+
+      wrap.appendChild(label);
+      wrap.appendChild(sel);
+      slotsGrid.appendChild(wrap);
+      slotSelects.push(sel);
+    }
+
+    function parseLines(text) {
+      return text
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(s => s !== "");
+    }
+
+    function updateEditorBadges() {
+      cornerCountBadge.textContent = parseLines(cornersEditor.value).length;
+      edgeCountBadge.textContent = parseLines(edgesEditor.value).length;
+    }
+
+    function saveSettings() {
+      const state = {
+        interval: intervalInput.value,
+        preventDupes: preventDupesEl.checked,
+        randomOrder: randomOrderEl.checked,
+        randomEachTime: randomEachTimeEl.checked,
+        slots: slotSelects.map(s => s.value),
+        cornersText: cornersEditor.value,
+        edgesText: edgesEditor.value
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadSettings() {
+      cornersEditor.value = DEFAULT_CORNERS.join("\n");
+      edgesEditor.value = DEFAULT_EDGES.join("\n");
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (!saved) {
+          updateEditorBadges();
+          return;
+        }
+        if (saved.interval) intervalInput.value = saved.interval;
+        if (typeof saved.preventDupes === "boolean") preventDupesEl.checked = saved.preventDupes;
+        if (typeof saved.randomOrder === "boolean") randomOrderEl.checked = saved.randomOrder;
+        if (typeof saved.randomEachTime === "boolean") randomEachTimeEl.checked = saved.randomEachTime;
+        if (Array.isArray(saved.slots)) {
+          saved.slots.forEach((val, idx) => {
+            if (slotSelects[idx] && SLOT_OPTIONS.includes(val)) {
+              slotSelects[idx].value = val;
+            }
+          });
+        }
+        if (typeof saved.cornersText === "string") cornersEditor.value = saved.cornersText;
+        if (typeof saved.edgesText === "string") edgesEditor.value = saved.edgesText;
+      } catch (e) {}
+      updateEditorBadges();
+    }
+
+    function getPieceSignature(val) {
+      let n = Math.floor(Number(val));
+      if (isNaN(n) || n <= 1) return String(val);
+      const primes = [];
+      for (let d = 2; d * d <= n; d++) {
+        if (n % d === 0) {
+          primes.push(d);
+          while (n % d === 0) n = Math.floor(n / d);
+        }
+      }
+      if (n > 1) primes.push(n);
+      return primes.join(",");
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function parsePools() {
+      const rawCorners = parseLines(cornersEditor.value).map(val => ({
+        val,
+        sig: getPieceSignature(val)
+      }));
+      const rawEdges = parseLines(edgesEditor.value).map(val => ({
+        val,
+        sig: getPieceSignature(val)
+      }));
+      return { rawCorners, rawEdges };
+    }
+
+    function drawPromptFromPools(corners, edges, slots, preventDuplicates, randomOrder) {
+      const cornersNeeded = slots.filter(s => s === "corner").length;
+      const edgesNeeded = slots.filter(s => s === "edge").length;
+      const randomsNeeded = slots.filter(s => s === "random").length;
+
+      if (cornersNeeded === 0 && edgesNeeded === 0 && randomsNeeded === 0) return null;
+
+      const usedSigs = new Set();
+      const chosenCorners = [];
+      const chosenEdges = [];
+      const chosenRandoms = [];
+
+      for (let c = 0; c < cornersNeeded && corners.length > 0; c++) {
+        const idx = corners.findIndex(item => !preventDuplicates || !usedSigs.has(item.sig));
+        if (idx === -1) break;
+        const picked = corners.splice(idx, 1)[0];
+        usedSigs.add(picked.sig);
+        chosenCorners.push(picked.val);
+      }
+
+      for (let e = 0; e < edgesNeeded && edges.length > 0; e++) {
+        const idx = edges.findIndex(item => !preventDuplicates || !usedSigs.has(item.sig));
+        if (idx === -1) break;
+        const picked = edges.splice(idx, 1)[0];
+        usedSigs.add(picked.sig);
+        chosenEdges.push(picked.val);
+      }
+
+      for (let r = 0; r < randomsNeeded; r++) {
+        const validCorners = corners
+          .map((item, idx) => ({ type: "corner", idx, item }))
+          .filter(entry => !preventDuplicates || !usedSigs.has(entry.item.sig));
+        const validEdges = edges
+          .map((item, idx) => ({ type: "edge", idx, item }))
+          .filter(entry => !preventDuplicates || !usedSigs.has(entry.item.sig));
+
+        const combined = [...validCorners, ...validEdges];
+        if (combined.length === 0) break;
+
+        const pick = combined[Math.floor(Math.random() * combined.length)];
+        if (pick.type === "corner") corners.splice(pick.idx, 1);
+        else edges.splice(pick.idx, 1);
+
+        usedSigs.add(pick.item.sig);
+        chosenRandoms.push(pick.item.val);
+      }
+
+      if (chosenCorners.length === 0 && chosenEdges.length === 0 && chosenRandoms.length === 0) {
+        return null;
+      }
+
+      let display = [];
+      let cPtr = 0, ePtr = 0, rPtr = 0;
+      for (const slot of slots) {
+        if (slot === "corner" && cPtr < chosenCorners.length) display.push(chosenCorners[cPtr++]);
+        else if (slot === "edge" && ePtr < chosenEdges.length) display.push(chosenEdges[ePtr++]);
+        else if (slot === "random" && rPtr < chosenRandoms.length) display.push(chosenRandoms[rPtr++]);
+      }
+
+      if (randomOrder) display = shuffleArray(display);
+      return display.join(" ");
+    }
+
+    function buildDeck() {
+      const slots = slotSelects.map(s => s.value);
+      const preventDuplicates = preventDupesEl.checked;
+      const randomOrder = randomOrderEl.checked;
+      const { rawCorners, rawEdges } = parsePools();
+
+      const hasCorners = slots.some(s => s === "corner" || s === "random");
+      const hasEdges = slots.some(s => s === "edge" || s === "random");
+
+      let corners = hasCorners ? shuffleArray(rawCorners) : [];
+      let edges = hasEdges ? shuffleArray(rawEdges) : [];
+      const list = [];
+
+      while (corners.length > 0 || edges.length > 0) {
+        const prompt = drawPromptFromPools(corners, edges, slots, preventDuplicates, randomOrder);
+        if (!prompt) break;
+        list.push(prompt);
+      }
+      return list;
+    }
+
+    function generateSinglePrompt() {
+      const slots = slotSelects.map(s => s.value);
+      const preventDuplicates = preventDupesEl.checked;
+      const randomOrder = randomOrderEl.checked;
+      const { rawCorners, rawEdges } = parsePools();
+      return drawPromptFromPools(
+        shuffleArray(rawCorners),
+        shuffleArray(rawEdges),
+        slots,
+        preventDuplicates,
+        randomOrder
+      );
+    }
+
+    function getIntervalMs() {
+      const val = parseFloat(intervalInput.value);
+      return (!isNaN(val) && val > 0 ? val : 1) * 1000;
+    }
+
+    function step() {
+      if (!isRunning) return;
+
+      if (randomEachTimeEl.checked) {
+        const prompt = generateSinglePrompt();
+        if (!prompt) {
+          stopTimer("Check slots");
+          promptDisplay.textContent = "No valid prompts";
+          return;
+        }
+        endlessCount++;
+        promptDisplay.textContent = prompt;
+        countDisplay.textContent = endlessCount;
+      } else {
+        if (currentIndex >= deck.length) {
+          stopTimer("Finished");
+          promptDisplay.textContent = "Done!";
+          countDisplay.textContent = 0;
+          deck = [];
+          currentIndex = 0;
+          return;
+        }
+        promptDisplay.textContent = deck[currentIndex];
+        countDisplay.textContent = deck.length - currentIndex;
+        currentIndex++;
+      }
+
+      timerId = setTimeout(step, getIntervalMs());
+    }
+
+    function startSession() {
+      if (isRunning) return;
+      saveSettings();
+
+      if (!randomEachTimeEl.checked && (deck.length === 0 || currentIndex >= deck.length)) {
+        deck = buildDeck();
+        currentIndex = 0;
+        if (deck.length === 0) {
+          promptDisplay.textContent = "Select corner/edge";
+          statusLabel.textContent = "Idle";
+          return;
+        }
+      }
+
+      isRunning = true;
+      statusLabel.textContent = "Running";
+      step();
+    }
+
+    function stopTimer(label) {
+      isRunning = false;
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      statusLabel.textContent = label;
+    }
+
+    function pauseSession() {
+      if (!isRunning) return;
+      stopTimer("Paused");
+    }
+
+    function resetSession() {
+      stopTimer("Ready");
+      updateEditorBadges();
+      saveSettings();
+      currentIndex = 0;
+      endlessCount = 0;
+      promptDisplay.textContent = "—";
+
+      if (randomEachTimeEl.checked) {
+        deck = [];
+        countDisplay.textContent = 0;
+      } else {
+        deck = buildDeck();
+        countDisplay.textContent = deck.length;
+      }
+    }
+
+    // Event listeners
+    document.getElementById("startBtn").addEventListener("click", startSession);
+    document.getElementById("pauseBtn").addEventListener("click", pauseSession);
+    document.getElementById("resetBtn").addEventListener("click", resetSession);
+
+    [cornersEditor, edgesEditor].forEach(el => {
+      el.addEventListener("input", () => {
+        updateEditorBadges();
+        saveSettings();
+      });
+      el.addEventListener("change", () => {
+        updateEditorBadges();
+        saveSettings();
+        if (!isRunning) resetSession();
+      });
+    });
+
+    [intervalInput, preventDupesEl, randomOrderEl, randomEachTimeEl].forEach(el => {
+      el.addEventListener("change", () => {
+        saveSettings();
+        if (!isRunning && el !== intervalInput) resetSession();
+      });
+    });
+
+    // Initialize on load
+    loadSettings();
+    resetSession();
+  </script>
+</body>
+</html>
