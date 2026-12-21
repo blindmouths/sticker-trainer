@@ -95,9 +95,9 @@
     }
 
     .prompt-text {
-      font-size: clamp(1.75rem, 6vw, 2.6rem);
+      font-size: clamp(1.65rem, 5.5vw, 2.5rem);
       font-weight: 700;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       line-height: 1.3;
       word-break: break-word;
       margin-top: 8px;
@@ -143,10 +143,10 @@
     }
 
     .prev-prompt {
-      font-size: clamp(1.25rem, 4.5vw, 1.7rem);
+      font-size: clamp(1.2rem, 4.2vw, 1.65rem);
       font-weight: 700;
       color: var(--text);
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       word-break: break-word;
       font-variant-numeric: tabular-nums;
     }
@@ -175,6 +175,31 @@
     .btn-start { background: var(--green); color: #052e16; }
     .btn-pause { background: var(--amber); color: #451a03; }
     .btn-reset { background: var(--red); }
+
+    /* Segmented toggle for Numbers vs Mnemonics */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #082f49;
+    }
 
     .panel {
       background: var(--card);
@@ -300,15 +325,32 @@
 
     textarea {
       width: 100%;
-      min-height: 150px;
+      min-height: 180px;
       padding: 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
+      line-height: 1.45;
       resize: vertical;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .editor-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+      font-size: 0.8rem;
+      padding: 8px 12px;
+      border-radius: 8px;
     }
 
     .hint {
@@ -338,6 +380,14 @@
       <button class="btn-start" id="startBtn">Start</button>
       <button class="btn-pause" id="pauseBtn">Pause</button>
       <button class="btn-reset" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Display Set</div>
+      <div class="mode-switch">
+        <button type="button" class="mode-btn active" id="modeNumBtn">Numbers</button>
+        <button type="button" class="mode-btn" id="modeWordBtn">Mnemonics</button>
+      </div>
     </div>
 
     <div class="panel">
@@ -379,42 +429,88 @@
 
     <div class="panel">
       <details>
-        <summary>Edit Sticker Lists (Corners &amp; Edges)</summary>
+        <summary>Edit Sticker Pairs (Number + Mnemonic)</summary>
         <div class="editors-split">
           <div class="editor-col">
             <div class="editor-header">
               <span>Corners</span>
               <span id="cornerCountBadge">24</span>
             </div>
-            <textarea id="cornersEditor" aria-label="Corners list"></textarea>
+            <textarea id="cornersEditor" aria-label="Corners pairs list"></textarea>
           </div>
           <div class="editor-col">
             <div class="editor-header">
               <span>Edges</span>
               <span id="edgeCountBadge">24</span>
             </div>
-            <textarea id="edgesEditor" aria-label="Edges list"></textarea>
+            <textarea id="edgesEditor" aria-label="Edges pairs list"></textarea>
           </div>
         </div>
         <div class="hint">
-          One item per line. Add or remove any number of items from either list—changes apply on Reset.
+          Format: <strong>number word</strong> (or tab-separated) on each line. The prime-factor number identifies the physical piece so same-piece duplicate prevention works in both Numbers and Mnemonics modes!
+        </div>
+        <div class="editor-actions">
+          <button type="button" class="btn-secondary" id="restoreDefaultsBtn">Restore Default Pairs</button>
         </div>
       </details>
     </div>
   </div>
 
   <script>
-    const DEFAULT_CORNERS = [
-      60, 84, 220, 308, 90, 126, 150, 294, 1210, 550, 1694, 1078,
-      585, 819, 2535, 975, 3549, 1911, 7865, 9295, 3575, 11011, 13013, 7007
+    const DEFAULT_CORNER_PAIRS = [
+      "60\ttowrs",
+      "84\tgratefully",
+      "220\tfight",
+      "308\tvicissitude",
+      "90\tbowre",
+      "126\tgod",
+      "150\tspace",
+      "294\tfear",
+      "1210\tchain'd",
+      "550\talone",
+      "1694\tbabel",
+      "1078\tmercie",
+      "585\tappetite",
+      "819\tstarrs",
+      "2535\tclouds",
+      "975\tsatan",
+      "3549\tmetropolis",
+      "1911\tpresence",
+      "7865\tharmonie",
+      "9295\tattempt",
+      "3575\tcenter",
+      "11011\tpowers",
+      "13013\tfruit",
+      "7007\tsecret"
     ];
 
-    const DEFAULT_EDGES = [
-      12, 20, 28, 44, 18, 45, 63, 117, 50, 75, 275, 325,
-      98, 147, 539, 637, 242, 605, 847, 1573, 507, 845, 1183, 1859
+    const DEFAULT_EDGE_PAIRS = [
+      "12\ttree",
+      "20\tsummons",
+      "28\tinsatiate",
+      "44\tfurious",
+      "18\tseed",
+      "45\tearth",
+      "63\thand",
+      "117\tspirit",
+      "50\tmurmuring",
+      "75\tmeaning",
+      "275\tmotion",
+      "325\torbs",
+      "98\tdisobedience",
+      "147\tperdition",
+      "539\tcool",
+      "637\tconquest",
+      "242\tdebate",
+      "605\tsweet",
+      "847\ttendance",
+      "1573\tglories",
+      "507\thope",
+      "845\tbloom",
+      "1183\tpale",
+      "1859\twrauth"
     ];
 
-    // All 24 valid ordered pairs from {2, 3, 5, 7, 11, 13} excluding {2,13}, {3,11}, {5,7}
     const ALL_ORIENTATIONS = (() => {
       const primes = [2, 3, 5, 7, 11, 13];
       const forbidden = new Set(["2 13", "13 2", "3 11", "11 3", "5 7", "7 5"]);
@@ -431,7 +527,7 @@
       return list;
     })();
 
-    const STORAGE_KEY = "stickerTrainerState_v4";
+    const STORAGE_KEY = "stickerTrainerState_v5";
     const SLOT_OPTIONS = ["corner", "edge", "random", "nothing"];
 
     // DOM Elements
@@ -442,6 +538,8 @@
     const prevPromptDisplay = document.getElementById("prevPromptDisplay");
     const countDisplay = document.getElementById("countDisplay");
     const statusLabel = document.getElementById("statusLabel");
+    const modeNumBtn = document.getElementById("modeNumBtn");
+    const modeWordBtn = document.getElementById("modeWordBtn");
     const intervalInput = document.getElementById("intervalInput");
     const preventDupesEl = document.getElementById("preventDupes");
     const randomOrderEl = document.getElementById("randomOrder");
@@ -457,15 +555,16 @@
     const edgeCountBadge = document.getElementById("edgeCountBadge");
 
     // Runtime state
+    let displayMode = "numbers"; // "numbers" | "mnemonics"
     let timerId = null;
     let isRunning = false;
-    let deck = [];
+    let deck = []; // Each entry is { numbers: "...", mnemonics: "..." }
     let currentIndex = 0;
     let endlessCount = 0;
 
-    // Track current & previous turn displays
-    let currentTurnPrompt = "—";
-    let previousTurnPrompt = null;
+    // Track current & previous turn displays (stored as prompt objects so toggling mode works even while paused!)
+    let currentTurnObj = null;
+    let previousTurnObj = null;
     let currentTurnOrientation = "—";
     let previousTurnOrientation = null;
 
@@ -501,16 +600,49 @@
       slotSelects.push(sel);
     }
 
-    function parseLines(text) {
+    function getPieceSignature(val) {
+      let n = Math.floor(Number(val));
+      if (isNaN(n) || n <= 1) return String(val);
+      const primes = [];
+      for (let d = 2; d * d <= n; d++) {
+        if (n % d === 0) {
+          primes.push(d);
+          while (n % d === 0) n = Math.floor(n / d);
+        }
+      }
+      if (n > 1) primes.push(n);
+      return primes.join(",");
+    }
+
+    // Parses lines like "60\ttowrs" or "60 towrs" (also supports single values if someone adds custom ones)
+    function parsePairLines(text) {
       return text
         .split(/\r?\n/)
-        .map(s => s.trim())
-        .filter(s => s !== "");
+        .map(line => line.trim())
+        .filter(line => line !== "")
+        .map(line => {
+          const match = line.match(/^(\S+)\s+(.+)$/);
+          if (match) {
+            const numPart = match[1].trim();
+            const wordPart = match[2].trim();
+            return {
+              num: numPart,
+              word: wordPart,
+              sig: getPieceSignature(numPart)
+            };
+          }
+          // Fallback if line only has a single token (either number or word)
+          return {
+            num: line,
+            word: line,
+            sig: getPieceSignature(line)
+          };
+        });
     }
 
     function updateEditorBadges() {
-      cornerCountBadge.textContent = parseLines(cornersEditor.value).length;
-      edgeCountBadge.textContent = parseLines(edgesEditor.value).length;
+      cornerCountBadge.textContent = parsePairLines(cornersEditor.value).length;
+      edgeCountBadge.textContent = parsePairLines(edgesEditor.value).length;
     }
 
     function updateOrientationUI() {
@@ -519,8 +651,32 @@
       orientationSubRow.classList.toggle("disabled", !enabled);
     }
 
+    function formatPromptObj(obj) {
+      if (!obj) return "—";
+      return displayMode === "mnemonics" ? obj.mnemonics : obj.numbers;
+    }
+
+    function refreshDisplayedText() {
+      modeNumBtn.classList.toggle("active", displayMode === "numbers");
+      modeWordBtn.classList.toggle("active", displayMode === "mnemonics");
+
+      if (currentTurnObj) {
+        promptDisplay.textContent = formatPromptObj(currentTurnObj);
+      }
+      if (!prevCard.classList.contains("hidden") && previousTurnObj) {
+        prevPromptDisplay.textContent = formatPromptObj(previousTurnObj);
+      }
+    }
+
+    function setDisplayMode(mode) {
+      displayMode = mode;
+      saveSettings();
+      refreshDisplayedText();
+    }
+
     function saveSettings() {
       const state = {
+        displayMode,
         interval: intervalInput.value,
         preventDupes: preventDupesEl.checked,
         randomOrder: randomOrderEl.checked,
@@ -538,14 +694,18 @@
     }
 
     function loadSettings() {
-      cornersEditor.value = DEFAULT_CORNERS.join("\n");
-      edgesEditor.value = DEFAULT_EDGES.join("\n");
+      cornersEditor.value = DEFAULT_CORNER_PAIRS.join("\n");
+      edgesEditor.value = DEFAULT_EDGE_PAIRS.join("\n");
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
         if (!saved) {
           updateEditorBadges();
           updateOrientationUI();
+          refreshDisplayedText();
           return;
+        }
+        if (saved.displayMode === "mnemonics" || saved.displayMode === "numbers") {
+          displayMode = saved.displayMode;
         }
         if (saved.interval) intervalInput.value = saved.interval;
         if (typeof saved.preventDupes === "boolean") preventDupesEl.checked = saved.preventDupes;
@@ -568,20 +728,7 @@
       } catch (e) {}
       updateEditorBadges();
       updateOrientationUI();
-    }
-
-    function getPieceSignature(val) {
-      let n = Math.floor(Number(val));
-      if (isNaN(n) || n <= 1) return String(val);
-      const primes = [];
-      for (let d = 2; d * d <= n; d++) {
-        if (n % d === 0) {
-          primes.push(d);
-          while (n % d === 0) n = Math.floor(n / d);
-        }
-      }
-      if (n > 1) primes.push(n);
-      return primes.join(",");
+      refreshDisplayedText();
     }
 
     function shuffleArray(arr) {
@@ -604,18 +751,6 @@
       return orientationDeck[orientationIdx++];
     }
 
-    function parsePools() {
-      const rawCorners = parseLines(cornersEditor.value).map(val => ({
-        val,
-        sig: getPieceSignature(val)
-      }));
-      const rawEdges = parseLines(edgesEditor.value).map(val => ({
-        val,
-        sig: getPieceSignature(val)
-      }));
-      return { rawCorners, rawEdges };
-    }
-
     function drawPromptFromPools(corners, edges, slots, preventDuplicates, randomOrder) {
       const cornersNeeded = slots.filter(s => s === "corner").length;
       const edgesNeeded = slots.filter(s => s === "edge").length;
@@ -633,7 +768,7 @@
         if (idx === -1) break;
         const picked = corners.splice(idx, 1)[0];
         usedSigs.add(picked.sig);
-        chosenCorners.push(picked.val);
+        chosenCorners.push(picked);
       }
 
       for (let e = 0; e < edgesNeeded && edges.length > 0; e++) {
@@ -641,7 +776,7 @@
         if (idx === -1) break;
         const picked = edges.splice(idx, 1)[0];
         usedSigs.add(picked.sig);
-        chosenEdges.push(picked.val);
+        chosenEdges.push(picked);
       }
 
       for (let r = 0; r < randomsNeeded; r++) {
@@ -660,30 +795,35 @@
         else edges.splice(pick.idx, 1);
 
         usedSigs.add(pick.item.sig);
-        chosenRandoms.push(pick.item.val);
+        chosenRandoms.push(pick.item);
       }
 
       if (chosenCorners.length === 0 && chosenEdges.length === 0 && chosenRandoms.length === 0) {
         return null;
       }
 
-      let display = [];
+      let items = [];
       let cPtr = 0, ePtr = 0, rPtr = 0;
       for (const slot of slots) {
-        if (slot === "corner" && cPtr < chosenCorners.length) display.push(chosenCorners[cPtr++]);
-        else if (slot === "edge" && ePtr < chosenEdges.length) display.push(chosenEdges[ePtr++]);
-        else if (slot === "random" && rPtr < chosenRandoms.length) display.push(chosenRandoms[rPtr++]);
+        if (slot === "corner" && cPtr < chosenCorners.length) items.push(chosenCorners[cPtr++]);
+        else if (slot === "edge" && ePtr < chosenEdges.length) items.push(chosenEdges[ePtr++]);
+        else if (slot === "random" && rPtr < chosenRandoms.length) items.push(chosenRandoms[rPtr++]);
       }
 
-      if (randomOrder) display = shuffleArray(display);
-      return display.join(" ");
+      if (randomOrder) items = shuffleArray(items);
+
+      return {
+        numbers: items.map(it => it.num).join(" "),
+        mnemonics: items.map(it => it.word).join(" ")
+      };
     }
 
     function buildDeck() {
       const slots = slotSelects.map(s => s.value);
       const preventDuplicates = preventDupesEl.checked;
       const randomOrder = randomOrderEl.checked;
-      const { rawCorners, rawEdges } = parsePools();
+      const rawCorners = parsePairLines(cornersEditor.value);
+      const rawEdges = parsePairLines(edgesEditor.value);
 
       const hasCorners = slots.some(s => s === "corner" || s === "random");
       const hasEdges = slots.some(s => s === "edge" || s === "random");
@@ -693,9 +833,9 @@
       const list = [];
 
       while (corners.length > 0 || edges.length > 0) {
-        const prompt = drawPromptFromPools(corners, edges, slots, preventDuplicates, randomOrder);
-        if (!prompt) break;
-        list.push(prompt);
+        const promptObj = drawPromptFromPools(corners, edges, slots, preventDuplicates, randomOrder);
+        if (!promptObj) break;
+        list.push(promptObj);
       }
       return list;
     }
@@ -704,7 +844,8 @@
       const slots = slotSelects.map(s => s.value);
       const preventDuplicates = preventDupesEl.checked;
       const randomOrder = randomOrderEl.checked;
-      const { rawCorners, rawEdges } = parsePools();
+      const rawCorners = parsePairLines(cornersEditor.value);
+      const rawEdges = parsePairLines(edgesEditor.value);
       return drawPromptFromPools(
         shuffleArray(rawCorners),
         shuffleArray(rawEdges),
@@ -719,13 +860,13 @@
       return (!isNaN(val) && val > 0 ? val : 1) * 1000;
     }
 
-    function advanceDisplay(newPrompt) {
-      if (currentTurnPrompt !== "—" && currentTurnPrompt !== "Done!") {
-        previousTurnPrompt = currentTurnPrompt;
+    function advanceDisplay(newPromptObj) {
+      if (currentTurnObj) {
+        previousTurnObj = currentTurnObj;
         previousTurnOrientation = currentTurnOrientation;
       }
-      currentTurnPrompt = newPrompt;
-      promptDisplay.textContent = newPrompt;
+      currentTurnObj = newPromptObj;
+      promptDisplay.textContent = formatPromptObj(newPromptObj);
 
       if (showOrientationEl.checked) {
         currentTurnOrientation = getNextOrientation();
@@ -737,19 +878,20 @@
       if (!isRunning) return;
 
       if (randomEachTimeEl.checked) {
-        const prompt = generateSinglePrompt();
-        if (!prompt) {
+        const promptObj = generateSinglePrompt();
+        if (!promptObj) {
           stopTimer("Check slots");
+          currentTurnObj = null;
           promptDisplay.textContent = "No valid prompts";
           return;
         }
         endlessCount++;
-        advanceDisplay(prompt);
+        advanceDisplay(promptObj);
         countDisplay.textContent = endlessCount;
       } else {
         if (currentIndex >= deck.length) {
           stopTimer("Finished");
-          currentTurnPrompt = "Done!";
+          currentTurnObj = null;
           promptDisplay.textContent = "Done!";
           countDisplay.textContent = 0;
           deck = [];
@@ -772,9 +914,9 @@
       if (!randomEachTimeEl.checked && (deck.length === 0 || currentIndex >= deck.length)) {
         deck = buildDeck();
         currentIndex = 0;
-        previousTurnPrompt = null;
+        previousTurnObj = null;
         previousTurnOrientation = null;
-        currentTurnPrompt = "—";
+        currentTurnObj = null;
         if (deck.length === 0) {
           promptDisplay.textContent = "Select corner/edge";
           statusLabel.textContent = "Idle";
@@ -802,8 +944,8 @@
 
       if (prevOnPauseEl.checked) {
         prevCard.classList.remove("hidden");
-        if (previousTurnPrompt) {
-          prevPromptDisplay.textContent = previousTurnPrompt;
+        if (previousTurnObj) {
+          prevPromptDisplay.textContent = formatPromptObj(previousTurnObj);
           if (showOrientationEl.checked && previousTurnOrientation && previousTurnOrientation !== "—") {
             prevOrientationDisplay.textContent = previousTurnOrientation;
             prevOrientationDisplay.classList.remove("hidden");
@@ -825,8 +967,8 @@
 
       currentIndex = 0;
       endlessCount = 0;
-      currentTurnPrompt = "—";
-      previousTurnPrompt = null;
+      currentTurnObj = null;
+      previousTurnObj = null;
       currentTurnOrientation = "—";
       previousTurnOrientation = null;
       orientationDeck = [];
@@ -849,6 +991,17 @@
     document.getElementById("startBtn").addEventListener("click", startSession);
     document.getElementById("pauseBtn").addEventListener("click", pauseSession);
     document.getElementById("resetBtn").addEventListener("click", resetSession);
+
+    modeNumBtn.addEventListener("click", () => setDisplayMode("numbers"));
+    modeWordBtn.addEventListener("click", () => setDisplayMode("mnemonics"));
+
+    document.getElementById("restoreDefaultsBtn").addEventListener("click", () => {
+      cornersEditor.value = DEFAULT_CORNER_PAIRS.join("\n");
+      edgesEditor.value = DEFAULT_EDGE_PAIRS.join("\n");
+      updateEditorBadges();
+      saveSettings();
+      if (!isRunning) resetSession();
+    });
 
     [cornersEditor, edgesEditor].forEach(el => {
       el.addEventListener("input", () => {
