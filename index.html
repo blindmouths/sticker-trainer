@@ -49,7 +49,7 @@
       padding: 20px 16px;
       text-align: center;
       position: relative;
-      min-height: 150px;
+      min-height: 165px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -80,15 +80,36 @@
       color: var(--muted);
     }
 
+    .orientation-text {
+      font-size: clamp(1.1rem, 4vw, 1.45rem);
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      margin-top: 16px;
+      min-height: 1.3em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .orientation-text.hidden {
+      display: none;
+    }
+
     .prompt-text {
       font-size: clamp(1.75rem, 6vw, 2.6rem);
       font-weight: 700;
       letter-spacing: 0.03em;
       line-height: 1.3;
       word-break: break-word;
-      margin-top: 14px;
+      margin-top: 8px;
       min-height: 1.4em;
       font-variant-numeric: tabular-nums;
+    }
+
+    .paused-note {
+      font-size: 0.75rem;
+      color: var(--amber);
+      margin-top: 6px;
+      min-height: 1.1em;
     }
 
     .controls {
@@ -142,6 +163,19 @@
       font-size: 0.95rem;
     }
 
+    .sub-setting {
+      padding-left: 14px;
+      border-left: 2px solid var(--border);
+      margin-left: 4px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .sub-setting.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
     input[type="number"] {
       width: 90px;
       padding: 8px 10px;
@@ -158,6 +192,7 @@
       height: 22px;
       accent-color: var(--accent);
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     .slots-grid {
@@ -250,7 +285,9 @@
     <div class="display-card">
       <div class="status-label" id="statusLabel">Ready</div>
       <div class="counter-badge" id="countDisplay">0</div>
+      <div class="orientation-text hidden" id="orientationDisplay">—</div>
       <div class="prompt-text" id="promptDisplay">—</div>
+      <div class="paused-note" id="pausedNote"></div>
     </div>
 
     <div class="controls">
@@ -276,6 +313,18 @@
       <div class="setting-row">
         <label for="randomEachTime">Random each time (endless)</label>
         <input type="checkbox" id="randomEachTime" />
+      </div>
+      <div class="setting-row">
+        <label for="prevOnPause">Show previous turn's stickers on pause</label>
+        <input type="checkbox" id="prevOnPause" />
+      </div>
+      <div class="setting-row">
+        <label for="showOrientation">Show orientation above stickers</label>
+        <input type="checkbox" id="showOrientation" />
+      </div>
+      <div class="setting-row sub-setting disabled" id="orientationSubRow">
+        <label for="randomOrientationEachTime">Random orientation each turn (unchecked = cycle all 24)</label>
+        <input type="checkbox" id="randomOrientationEachTime" />
       </div>
     </div>
 
@@ -321,17 +370,40 @@
       98, 147, 539, 637, 242, 605, 847, 1573, 507, 845, 1183, 1859
     ];
 
-    const STORAGE_KEY = "stickerTrainerState_v2";
+    // All 24 valid ordered pairs from {2, 3, 5, 7, 11, 13} excluding {2,13}, {3,11}, {5,7}
+    const ALL_ORIENTATIONS = (() => {
+      const primes = [2, 3, 5, 7, 11, 13];
+      const forbidden = new Set(["2 13", "13 2", "3 11", "11 3", "5 7", "7 5"]);
+      const list = [];
+      for (const a of primes) {
+        for (const b of primes) {
+          if (a === b) continue;
+          const pair = `${a} ${b}`;
+          if (!forbidden.has(pair)) {
+            list.push(pair);
+          }
+        }
+      }
+      return list;
+    })();
+
+    const STORAGE_KEY = "stickerTrainerState_v3";
     const SLOT_OPTIONS = ["corner", "edge", "random", "nothing"];
 
     // DOM Elements
     const promptDisplay = document.getElementById("promptDisplay");
+    const orientationDisplay = document.getElementById("orientationDisplay");
+    const pausedNote = document.getElementById("pausedNote");
     const countDisplay = document.getElementById("countDisplay");
     const statusLabel = document.getElementById("statusLabel");
     const intervalInput = document.getElementById("intervalInput");
     const preventDupesEl = document.getElementById("preventDupes");
     const randomOrderEl = document.getElementById("randomOrder");
     const randomEachTimeEl = document.getElementById("randomEachTime");
+    const prevOnPauseEl = document.getElementById("prevOnPause");
+    const showOrientationEl = document.getElementById("showOrientation");
+    const orientationSubRow = document.getElementById("orientationSubRow");
+    const randomOrientationEachTimeEl = document.getElementById("randomOrientationEachTime");
     const slotsGrid = document.getElementById("slotsGrid");
     const cornersEditor = document.getElementById("cornersEditor");
     const edgesEditor = document.getElementById("edgesEditor");
@@ -344,6 +416,16 @@
     let deck = [];
     let currentIndex = 0;
     let endlessCount = 0;
+
+    // Track current & previous turn displays
+    let currentTurnPrompt = "—";
+    let previousTurnPrompt = null;
+    let currentTurnOrientation = "—";
+    let previousTurnOrientation = null;
+
+    // Orientation cycle state
+    let orientationDeck = [];
+    let orientationIdx = 0;
 
     // Build 8 slot dropdowns
     const slotSelects = [];
@@ -385,12 +467,21 @@
       edgeCountBadge.textContent = parseLines(edgesEditor.value).length;
     }
 
+    function updateOrientationUI() {
+      const enabled = showOrientationEl.checked;
+      orientationDisplay.classList.toggle("hidden", !enabled);
+      orientationSubRow.classList.toggle("disabled", !enabled);
+    }
+
     function saveSettings() {
       const state = {
         interval: intervalInput.value,
         preventDupes: preventDupesEl.checked,
         randomOrder: randomOrderEl.checked,
         randomEachTime: randomEachTimeEl.checked,
+        prevOnPause: prevOnPauseEl.checked,
+        showOrientation: showOrientationEl.checked,
+        randomOrientationEachTime: randomOrientationEachTimeEl.checked,
         slots: slotSelects.map(s => s.value),
         cornersText: cornersEditor.value,
         edgesText: edgesEditor.value
@@ -407,12 +498,18 @@
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
         if (!saved) {
           updateEditorBadges();
+          updateOrientationUI();
           return;
         }
         if (saved.interval) intervalInput.value = saved.interval;
         if (typeof saved.preventDupes === "boolean") preventDupesEl.checked = saved.preventDupes;
         if (typeof saved.randomOrder === "boolean") randomOrderEl.checked = saved.randomOrder;
         if (typeof saved.randomEachTime === "boolean") randomEachTimeEl.checked = saved.randomEachTime;
+        if (typeof saved.prevOnPause === "boolean") prevOnPauseEl.checked = saved.prevOnPause;
+        if (typeof saved.showOrientation === "boolean") showOrientationEl.checked = saved.showOrientation;
+        if (typeof saved.randomOrientationEachTime === "boolean") {
+          randomOrientationEachTimeEl.checked = saved.randomOrientationEachTime;
+        }
         if (Array.isArray(saved.slots)) {
           saved.slots.forEach((val, idx) => {
             if (slotSelects[idx] && SLOT_OPTIONS.includes(val)) {
@@ -424,6 +521,7 @@
         if (typeof saved.edgesText === "string") edgesEditor.value = saved.edgesText;
       } catch (e) {}
       updateEditorBadges();
+      updateOrientationUI();
     }
 
     function getPieceSignature(val) {
@@ -447,6 +545,17 @@
         [copy[i], copy[j]] = [copy[j], copy[i]];
       }
       return copy;
+    }
+
+    function getNextOrientation() {
+      if (randomOrientationEachTimeEl.checked) {
+        return ALL_ORIENTATIONS[Math.floor(Math.random() * ALL_ORIENTATIONS.length)];
+      }
+      if (orientationDeck.length === 0 || orientationIdx >= orientationDeck.length) {
+        orientationDeck = shuffleArray(ALL_ORIENTATIONS);
+        orientationIdx = 0;
+      }
+      return orientationDeck[orientationIdx++];
     }
 
     function parsePools() {
@@ -564,6 +673,20 @@
       return (!isNaN(val) && val > 0 ? val : 1) * 1000;
     }
 
+    function advanceDisplay(newPrompt) {
+      if (currentTurnPrompt !== "—" && currentTurnPrompt !== "Done!") {
+        previousTurnPrompt = currentTurnPrompt;
+        previousTurnOrientation = currentTurnOrientation;
+      }
+      currentTurnPrompt = newPrompt;
+      promptDisplay.textContent = newPrompt;
+
+      if (showOrientationEl.checked) {
+        currentTurnOrientation = getNextOrientation();
+        orientationDisplay.textContent = currentTurnOrientation;
+      }
+    }
+
     function step() {
       if (!isRunning) return;
 
@@ -575,18 +698,19 @@
           return;
         }
         endlessCount++;
-        promptDisplay.textContent = prompt;
+        advanceDisplay(prompt);
         countDisplay.textContent = endlessCount;
       } else {
         if (currentIndex >= deck.length) {
           stopTimer("Finished");
+          currentTurnPrompt = "Done!";
           promptDisplay.textContent = "Done!";
           countDisplay.textContent = 0;
           deck = [];
           currentIndex = 0;
           return;
         }
-        promptDisplay.textContent = deck[currentIndex];
+        advanceDisplay(deck[currentIndex]);
         countDisplay.textContent = deck.length - currentIndex;
         currentIndex++;
       }
@@ -597,10 +721,14 @@
     function startSession() {
       if (isRunning) return;
       saveSettings();
+      pausedNote.textContent = "";
 
       if (!randomEachTimeEl.checked && (deck.length === 0 || currentIndex >= deck.length)) {
         deck = buildDeck();
         currentIndex = 0;
+        previousTurnPrompt = null;
+        previousTurnOrientation = null;
+        currentTurnPrompt = "—";
         if (deck.length === 0) {
           promptDisplay.textContent = "Select corner/edge";
           statusLabel.textContent = "Idle";
@@ -625,15 +753,38 @@
     function pauseSession() {
       if (!isRunning) return;
       stopTimer("Paused");
+
+      if (prevOnPauseEl.checked) {
+        if (previousTurnPrompt) {
+          promptDisplay.textContent = previousTurnPrompt;
+          if (showOrientationEl.checked && previousTurnOrientation) {
+            orientationDisplay.textContent = previousTurnOrientation;
+          }
+          pausedNote.textContent = "Showing previous turn";
+        } else {
+          pausedNote.textContent = "No previous turn yet";
+        }
+      }
     }
 
     function resetSession() {
       stopTimer("Ready");
       updateEditorBadges();
+      updateOrientationUI();
       saveSettings();
+
       currentIndex = 0;
       endlessCount = 0;
+      currentTurnPrompt = "—";
+      previousTurnPrompt = null;
+      currentTurnOrientation = "—";
+      previousTurnOrientation = null;
+      orientationDeck = [];
+      orientationIdx = 0;
+
       promptDisplay.textContent = "—";
+      orientationDisplay.textContent = "—";
+      pausedNote.textContent = "";
 
       if (randomEachTimeEl.checked) {
         deck = [];
@@ -661,10 +812,18 @@
       });
     });
 
-    [intervalInput, preventDupesEl, randomOrderEl, randomEachTimeEl].forEach(el => {
+    showOrientationEl.addEventListener("change", () => {
+      updateOrientationUI();
+      saveSettings();
+      if (!isRunning) resetSession();
+    });
+
+    [intervalInput, preventDupesEl, randomOrderEl, randomEachTimeEl, prevOnPauseEl, randomOrientationEachTimeEl].forEach(el => {
       el.addEventListener("change", () => {
         saveSettings();
-        if (!isRunning && el !== intervalInput) resetSession();
+        if (!isRunning && el !== intervalInput && el !== prevOnPauseEl) {
+          resetSession();
+        }
       });
     });
 
