@@ -105,11 +105,50 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .paused-note {
+    /* Dedicated Previous Turn Popup Card */
+    .prev-card {
+      background: var(--card);
+      border: 1px solid var(--amber);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .prev-card.hidden {
+      display: none;
+    }
+
+    .prev-label {
       font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
       color: var(--amber);
-      margin-top: 6px;
-      min-height: 1.1em;
+      font-weight: 700;
+    }
+
+    .prev-orientation {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .prev-orientation.hidden {
+      display: none;
+    }
+
+    .prev-prompt {
+      font-size: clamp(1.25rem, 4.5vw, 1.7rem);
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.03em;
+      word-break: break-word;
+      font-variant-numeric: tabular-nums;
     }
 
     .controls {
@@ -287,7 +326,12 @@
       <div class="counter-badge" id="countDisplay">0</div>
       <div class="orientation-text hidden" id="orientationDisplay">—</div>
       <div class="prompt-text" id="promptDisplay">—</div>
-      <div class="paused-note" id="pausedNote"></div>
+    </div>
+
+    <div class="prev-card hidden" id="prevCard">
+      <div class="prev-label">Previous Turn</div>
+      <div class="prev-orientation hidden" id="prevOrientationDisplay">—</div>
+      <div class="prev-prompt" id="prevPromptDisplay">—</div>
     </div>
 
     <div class="controls">
@@ -387,13 +431,15 @@
       return list;
     })();
 
-    const STORAGE_KEY = "stickerTrainerState_v3";
+    const STORAGE_KEY = "stickerTrainerState_v4";
     const SLOT_OPTIONS = ["corner", "edge", "random", "nothing"];
 
     // DOM Elements
     const promptDisplay = document.getElementById("promptDisplay");
     const orientationDisplay = document.getElementById("orientationDisplay");
-    const pausedNote = document.getElementById("pausedNote");
+    const prevCard = document.getElementById("prevCard");
+    const prevOrientationDisplay = document.getElementById("prevOrientationDisplay");
+    const prevPromptDisplay = document.getElementById("prevPromptDisplay");
     const countDisplay = document.getElementById("countDisplay");
     const statusLabel = document.getElementById("statusLabel");
     const intervalInput = document.getElementById("intervalInput");
@@ -721,7 +767,7 @@
     function startSession() {
       if (isRunning) return;
       saveSettings();
-      pausedNote.textContent = "";
+      prevCard.classList.add("hidden");
 
       if (!randomEachTimeEl.checked && (deck.length === 0 || currentIndex >= deck.length)) {
         deck = buildDeck();
@@ -755,14 +801,18 @@
       stopTimer("Paused");
 
       if (prevOnPauseEl.checked) {
+        prevCard.classList.remove("hidden");
         if (previousTurnPrompt) {
-          promptDisplay.textContent = previousTurnPrompt;
-          if (showOrientationEl.checked && previousTurnOrientation) {
-            orientationDisplay.textContent = previousTurnOrientation;
+          prevPromptDisplay.textContent = previousTurnPrompt;
+          if (showOrientationEl.checked && previousTurnOrientation && previousTurnOrientation !== "—") {
+            prevOrientationDisplay.textContent = previousTurnOrientation;
+            prevOrientationDisplay.classList.remove("hidden");
+          } else {
+            prevOrientationDisplay.classList.add("hidden");
           }
-          pausedNote.textContent = "Showing previous turn";
         } else {
-          pausedNote.textContent = "No previous turn yet";
+          prevPromptDisplay.textContent = "None yet";
+          prevOrientationDisplay.classList.add("hidden");
         }
       }
     }
@@ -784,7 +834,7 @@
 
       promptDisplay.textContent = "—";
       orientationDisplay.textContent = "—";
-      pausedNote.textContent = "";
+      prevCard.classList.add("hidden");
 
       if (randomEachTimeEl.checked) {
         deck = [];
