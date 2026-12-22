@@ -179,6 +179,12 @@
       transform: scale(0.98);
     }
 
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
     .btn-start { background: var(--green); color: #052e16; }
     .btn-pause { background: var(--amber); color: #451a03; }
     .btn-reset { background: var(--red); }
@@ -276,6 +282,30 @@
       accent-color: var(--accent);
       cursor: pointer;
       flex-shrink: 0;
+    }
+
+    .slot-quick-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .btn-slot-add {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 0.8rem;
+      padding: 8px 4px;
+      border-radius: 8px;
+    }
+
+    .btn-slot-remove {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: #fca5a5;
+      font-size: 0.8rem;
+      padding: 8px 4px;
+      border-radius: 8px;
     }
 
     .slots-grid {
@@ -451,6 +481,12 @@
         <div class="panel-title">Slot Selectors</div>
         <div class="panel-badge" id="activeSlotsBadge">2 active · 24C / 24E</div>
       </div>
+      <div class="slot-quick-actions">
+        <button type="button" class="btn-slot-add" id="addCornerBtn">+ Corner</button>
+        <button type="button" class="btn-slot-add" id="addEdgeBtn">+ Edge</button>
+        <button type="button" class="btn-slot-add" id="addRandomBtn">+ Random</button>
+        <button type="button" class="btn-slot-remove" id="removeLastSlotBtn">− Remove</button>
+      </div>
       <div class="slots-grid" id="slotsGrid"></div>
     </div>
 
@@ -576,6 +612,7 @@
     const randomOrientationEachTimeEl = document.getElementById("randomOrientationEachTime");
     const slotsGrid = document.getElementById("slotsGrid");
     const activeSlotsBadge = document.getElementById("activeSlotsBadge");
+    const removeLastSlotBtn = document.getElementById("removeLastSlotBtn");
     const cornersEditor = document.getElementById("cornersEditor");
     const edgesEditor = document.getElementById("edgesEditor");
     const cornerCountBadge = document.getElementById("cornerCountBadge");
@@ -654,6 +691,13 @@
       cornerCountBadge.textContent = cCount;
       edgeCountBadge.textContent = eCount;
       activeSlotsBadge.textContent = `${activeSlots.length} active · ${cCount}C / ${eCount}E`;
+      removeLastSlotBtn.disabled = activeSlots.length === 0;
+    }
+
+    function onSlotsChanged() {
+      renderSlots();
+      saveSettings();
+      if (!isRunning && !isPaused) resetSession();
     }
 
     function renderSlots() {
@@ -691,9 +735,7 @@
               activeSlots[idx] = chosen;
             }
           }
-          renderSlots();
-          saveSettings();
-          if (!isRunning && !isPaused) resetSession();
+          onSlotsChanged();
         });
 
         wrap.appendChild(label);
@@ -1121,6 +1163,28 @@
     document.getElementById("startBtn").addEventListener("click", startSession);
     document.getElementById("pauseBtn").addEventListener("click", pauseSession);
     document.getElementById("resetBtn").addEventListener("click", resetSession);
+
+    document.getElementById("addCornerBtn").addEventListener("click", () => {
+      activeSlots.push("corner");
+      onSlotsChanged();
+    });
+
+    document.getElementById("addEdgeBtn").addEventListener("click", () => {
+      activeSlots.push("edge");
+      onSlotsChanged();
+    });
+
+    document.getElementById("addRandomBtn").addEventListener("click", () => {
+      activeSlots.push("random");
+      onSlotsChanged();
+    });
+
+    removeLastSlotBtn.addEventListener("click", () => {
+      if (activeSlots.length > 0) {
+        activeSlots.pop();
+        onSlotsChanged();
+      }
+    });
 
     modeNumBtn.addEventListener("click", () => setDisplayMode("numbers"));
     modeWordBtn.addEventListener("click", () => setDisplayMode("mnemonics"));
