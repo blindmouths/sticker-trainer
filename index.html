@@ -109,7 +109,6 @@
       display: none;
     }
 
-    /* Dedicated Previous Turn Popup Card */
     .prev-card {
       background: var(--card);
       border: 1px solid var(--amber);
@@ -184,7 +183,6 @@
     .btn-pause { background: var(--amber); color: #451a03; }
     .btn-reset { background: var(--red); }
 
-    /* Segmented toggle for Numbers vs Mnemonics */
     .mode-switch {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -451,7 +449,7 @@
     <div class="panel">
       <div class="panel-header">
         <div class="panel-title">Slot Selectors</div>
-        <div class="panel-badge" id="activeSlotsBadge">2 active</div>
+        <div class="panel-badge" id="activeSlotsBadge">2 active · 24C / 24E</div>
       </div>
       <div class="slots-grid" id="slotsGrid"></div>
     </div>
@@ -476,7 +474,7 @@
           </div>
         </div>
         <div class="hint">
-          Format: <strong>number word</strong> (or tab-separated) on each line. The prime-factor number identifies the physical piece so same-piece duplicate prevention works in both Numbers and Mnemonics modes!
+          Format: <strong>number word</strong> on each line. The prime-factor number identifies the physical piece so same-piece duplicate prevention works in both Numbers and Mnemonics modes.
         </div>
         <div class="editor-actions">
           <button type="button" class="btn-secondary" id="restoreDefaultsBtn">Restore Default Pairs</button>
@@ -487,57 +485,57 @@
 
   <script>
     const DEFAULT_CORNER_PAIRS = [
-      "60\ttowrs",
-      "84\tnew",
-      "220\tfight",
-      "308\tvicissitude",
-      "90\tbowre",
-      "126\tgod",
-      "150\tspace",
-      "294\tfear",
-      "1210\tchain'd",
-      "550\talone",
-      "1694\tbabel",
-      "1078\tmercie",
-      "585\tappetite",
-      "819\tstarrs",
-      "2535\tclouds",
-      "975\tsatan",
-      "3549\tmetropolis",
-      "1911\tpresence",
-      "7865\tharmonie",
-      "9295\tattempt",
-      "3575\tcenter",
-      "11011\tpowers",
-      "13013\tfruit",
-      "7007\tsecret"
+      "60 towrs",
+      "84 new",
+      "220 fight",
+      "308 vicissitude",
+      "90 bowre",
+      "126 god",
+      "150 space",
+      "294 fear",
+      "1210 chain'd",
+      "550 alone",
+      "1694 babel",
+      "1078 mercie",
+      "585 appetite",
+      "819 starrs",
+      "2535 clouds",
+      "975 satan",
+      "3549 metropolis",
+      "1911 presence",
+      "7865 harmonie",
+      "9295 attempt",
+      "3575 center",
+      "11011 powers",
+      "13013 fruit",
+      "7007 secret"
     ];
 
     const DEFAULT_EDGE_PAIRS = [
-      "12\ttree",
-      "20\tsummons",
-      "28\tinsatiate",
-      "44\tfurious",
-      "18\tseed",
-      "45\tearth",
-      "63\thand",
-      "117\tspirit",
-      "50\tmurmuring",
-      "75\tmeaning",
-      "275\tmotion",
-      "325\torbs",
-      "98\tdisobedience",
-      "147\tperdition",
-      "539\tcool",
-      "637\tconquest",
-      "242\tdebate",
-      "605\tsweet",
-      "847\ttoucht",
-      "1573\tglories",
-      "507\thope",
-      "845\tbloom",
-      "1183\tpale",
-      "1859\twrauth"
+      "12 tree",
+      "20 summons",
+      "28 insatiate",
+      "44 furious",
+      "18 seed",
+      "45 earth",
+      "63 hand",
+      "117 spirit",
+      "50 murmuring",
+      "75 meaning",
+      "275 motion",
+      "325 orbs",
+      "98 disobedience",
+      "147 perdition",
+      "539 cool",
+      "637 conquest",
+      "242 debate",
+      "605 sweet",
+      "847 toucht",
+      "1573 glories",
+      "507 hope",
+      "845 bloom",
+      "1183 pale",
+      "1859 wrauth"
     ];
 
     const ALL_ORIENTATIONS = (() => {
@@ -556,10 +554,9 @@
       return list;
     })();
 
-    const STORAGE_KEY = "stickerTrainerState_v7";
+    const STORAGE_KEY = "stickerTrainerState_v8";
     const SLOT_OPTIONS = ["corner", "edge", "random", "nothing"];
 
-    // DOM Elements
     const promptDisplay = document.getElementById("promptDisplay");
     const orientationDisplay = document.getElementById("orientationDisplay");
     const prevCard = document.getElementById("prevCard");
@@ -584,11 +581,8 @@
     const cornerCountBadge = document.getElementById("cornerCountBadge");
     const edgeCountBadge = document.getElementById("edgeCountBadge");
 
-    // Dynamic slot list: stores ONLY non-"nothing" active slots; UI always appends one trailing "nothing" dropdown
     let activeSlots = ["corner", "edge"];
-
-    // Runtime state
-    let displayMode = "numbers"; // "numbers" | "mnemonics"
+    let displayMode = "numbers";
     let timerId = null;
     let isRunning = false;
     let isPaused = false;
@@ -599,21 +593,73 @@
     let currentIndex = 0;
     let endlessCount = 0;
 
-    // Track current & previous turn displays
     let currentTurnObj = null;
     let previousTurnObj = null;
     let currentTurnOrientation = "—";
     let previousTurnOrientation = null;
 
-    // Orientation cycle state
     let orientationDeck = [];
     let orientationIdx = 0;
 
+    function getPieceSignature(val) {
+      let n = Math.floor(Number(val));
+      if (isNaN(n) || n <= 1) return String(val);
+      const primes = [];
+      for (let d = 2; d * d <= n; d++) {
+        if (n % d === 0) {
+          primes.push(d);
+          while (n % d === 0) n = Math.floor(n / d);
+        }
+      }
+      if (n > 1) primes.push(n);
+      return primes.join(",");
+    }
+
+    function parsePairLines(text) {
+      return String(text || "")
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line !== "")
+        .map(line => {
+          const match = line.match(/^(\S+)\s+(.+)$/);
+          if (match) {
+            const numPart = match[1].trim();
+            const wordPart = match[2].trim();
+            return {
+              num: numPart,
+              word: wordPart,
+              sig: getPieceSignature(numPart)
+            };
+          }
+          return {
+            num: line,
+            word: line,
+            sig: getPieceSignature(line)
+          };
+        });
+    }
+
+    function ensureNonEmptyDefaults() {
+      const cCount = parsePairLines(cornersEditor.value).length;
+      const eCount = parsePairLines(edgesEditor.value).length;
+      if (cCount === 0 && eCount === 0) {
+        cornersEditor.value = DEFAULT_CORNER_PAIRS.join("\n");
+        edgesEditor.value = DEFAULT_EDGE_PAIRS.join("\n");
+      }
+    }
+
+    function updateBadges() {
+      const cCount = parsePairLines(cornersEditor.value).length;
+      const eCount = parsePairLines(edgesEditor.value).length;
+      cornerCountBadge.textContent = cCount;
+      edgeCountBadge.textContent = eCount;
+      activeSlotsBadge.textContent = `${activeSlots.length} active · ${cCount}C / ${eCount}E`;
+    }
+
     function renderSlots() {
       slotsGrid.innerHTML = "";
-      activeSlotsBadge.textContent = `${activeSlots.length} active`;
+      updateBadges();
 
-      // Render active slots + 1 trailing "nothing" slot
       const displayList = [...activeSlots, "nothing"];
       displayList.forEach((val, idx) => {
         const isTrailing = idx === activeSlots.length;
@@ -654,49 +700,6 @@
         wrap.appendChild(sel);
         slotsGrid.appendChild(wrap);
       });
-    }
-
-    function getPieceSignature(val) {
-      let n = Math.floor(Number(val));
-      if (isNaN(n) || n <= 1) return String(val);
-      const primes = [];
-      for (let d = 2; d * d <= n; d++) {
-        if (n % d === 0) {
-          primes.push(d);
-          while (n % d === 0) n = Math.floor(n / d);
-        }
-      }
-      if (n > 1) primes.push(n);
-      return primes.join(",");
-    }
-
-    function parsePairLines(text) {
-      return text
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(line => line !== "")
-        .map(line => {
-          const match = line.match(/^(\S+)\s+(.+)$/);
-          if (match) {
-            const numPart = match[1].trim();
-            const wordPart = match[2].trim();
-            return {
-              num: numPart,
-              word: wordPart,
-              sig: getPieceSignature(numPart)
-            };
-          }
-          return {
-            num: line,
-            word: line,
-            sig: getPieceSignature(line)
-          };
-        });
-    }
-
-    function updateEditorBadges() {
-      cornerCountBadge.textContent = parsePairLines(cornersEditor.value).length;
-      edgeCountBadge.textContent = parsePairLines(edgesEditor.value).length;
     }
 
     function updateOrientationUI() {
@@ -764,33 +767,32 @@
       edgesEditor.value = DEFAULT_EDGE_PAIRS.join("\n");
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        if (!saved) {
-          renderSlots();
-          updateEditorBadges();
-          updateOrientationUI();
-          refreshDisplayedText();
-          return;
+        if (saved) {
+          if (saved.displayMode === "mnemonics" || saved.displayMode === "numbers") {
+            displayMode = saved.displayMode;
+          }
+          if (saved.interval) intervalInput.value = saved.interval;
+          if (typeof saved.preventDupes === "boolean") preventDupesEl.checked = saved.preventDupes;
+          if (typeof saved.randomOrder === "boolean") randomOrderEl.checked = saved.randomOrder;
+          if (typeof saved.randomEachTime === "boolean") randomEachTimeEl.checked = saved.randomEachTime;
+          if (typeof saved.prevOnPause === "boolean") prevOnPauseEl.checked = saved.prevOnPause;
+          if (typeof saved.showOrientation === "boolean") showOrientationEl.checked = saved.showOrientation;
+          if (typeof saved.randomOrientationEachTime === "boolean") {
+            randomOrientationEachTimeEl.checked = saved.randomOrientationEachTime;
+          }
+          if (Array.isArray(saved.activeSlots)) {
+            activeSlots = saved.activeSlots.filter(v => ["corner", "edge", "random"].includes(v));
+          }
+          if (typeof saved.cornersText === "string" && saved.cornersText.trim() !== "") {
+            cornersEditor.value = saved.cornersText;
+          }
+          if (typeof saved.edgesText === "string" && saved.edgesText.trim() !== "") {
+            edgesEditor.value = saved.edgesText;
+          }
         }
-        if (saved.displayMode === "mnemonics" || saved.displayMode === "numbers") {
-          displayMode = saved.displayMode;
-        }
-        if (saved.interval) intervalInput.value = saved.interval;
-        if (typeof saved.preventDupes === "boolean") preventDupesEl.checked = saved.preventDupes;
-        if (typeof saved.randomOrder === "boolean") randomOrderEl.checked = saved.randomOrder;
-        if (typeof saved.randomEachTime === "boolean") randomEachTimeEl.checked = saved.randomEachTime;
-        if (typeof saved.prevOnPause === "boolean") prevOnPauseEl.checked = saved.prevOnPause;
-        if (typeof saved.showOrientation === "boolean") showOrientationEl.checked = saved.showOrientation;
-        if (typeof saved.randomOrientationEachTime === "boolean") {
-          randomOrientationEachTimeEl.checked = saved.randomOrientationEachTime;
-        }
-        if (Array.isArray(saved.activeSlots)) {
-          activeSlots = saved.activeSlots.filter(v => ["corner", "edge", "random"].includes(v));
-        }
-        if (typeof saved.cornersText === "string") cornersEditor.value = saved.cornersText;
-        if (typeof saved.edgesText === "string") edgesEditor.value = saved.edgesText;
       } catch (e) {}
+      ensureNonEmptyDefaults();
       renderSlots();
-      updateEditorBadges();
       updateOrientationUI();
       refreshDisplayedText();
     }
@@ -815,7 +817,6 @@
       return orientationDeck[orientationIdx++];
     }
 
-    // Strictly requires EVERY active slot to be filled with a valid sticker; returns null if impossible
     function drawPromptFromPools(corners, edges, slots, preventDuplicates, randomOrder) {
       if (slots.length === 0) return null;
 
@@ -895,6 +896,7 @@
       const slots = [...activeSlots];
       if (slots.length === 0) return [];
 
+      ensureNonEmptyDefaults();
       const preventDuplicates = preventDupesEl.checked;
       const randomOrder = randomOrderEl.checked;
       const rawCorners = parsePairLines(cornersEditor.value);
@@ -922,6 +924,7 @@
       const slots = [...activeSlots];
       if (slots.length === 0) return null;
 
+      ensureNonEmptyDefaults();
       const preventDuplicates = preventDupesEl.checked;
       const randomOrder = randomOrderEl.checked;
       const rawCorners = parsePairLines(cornersEditor.value);
@@ -1088,7 +1091,7 @@
       isPaused = false;
       remainingMs = 0;
       stopTimer("Ready");
-      updateEditorBadges();
+      updateBadges();
       updateOrientationUI();
       saveSettings();
 
@@ -1115,7 +1118,6 @@
       }
     }
 
-    // Event listeners
     document.getElementById("startBtn").addEventListener("click", startSession);
     document.getElementById("pauseBtn").addEventListener("click", pauseSession);
     document.getElementById("resetBtn").addEventListener("click", resetSession);
@@ -1126,18 +1128,18 @@
     document.getElementById("restoreDefaultsBtn").addEventListener("click", () => {
       cornersEditor.value = DEFAULT_CORNER_PAIRS.join("\n");
       edgesEditor.value = DEFAULT_EDGE_PAIRS.join("\n");
-      updateEditorBadges();
+      updateBadges();
       saveSettings();
       if (!isRunning && !isPaused) resetSession();
     });
 
     [cornersEditor, edgesEditor].forEach(el => {
       el.addEventListener("input", () => {
-        updateEditorBadges();
+        updateBadges();
         saveSettings();
       });
       el.addEventListener("change", () => {
-        updateEditorBadges();
+        updateBadges();
         saveSettings();
         if (!isRunning && !isPaused) resetSession();
       });
@@ -1158,7 +1160,6 @@
       });
     });
 
-    // Initialize on load
     loadSettings();
     resetSession();
   </script>
