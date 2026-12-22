@@ -227,6 +227,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .panel-title {
@@ -238,10 +246,31 @@
     }
 
     .panel-badge {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
+    }
+
+    .slot-quick-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-pill-add {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+
+    .btn-pill-add:active {
+      background: rgba(56, 189, 248, 0.28);
     }
 
     .setting-row {
@@ -284,30 +313,6 @@
       flex-shrink: 0;
     }
 
-    .slot-quick-actions {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-
-    .btn-slot-add {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      color: var(--accent);
-      font-size: 0.8rem;
-      padding: 8px 4px;
-      border-radius: 8px;
-    }
-
-    .btn-slot-remove {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      color: #fca5a5;
-      font-size: 0.8rem;
-      padding: 8px 4px;
-      border-radius: 8px;
-    }
-
     .slots-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -320,10 +325,30 @@
       gap: 4px;
     }
 
-    .slot-item span {
+    .slot-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
       font-size: 0.72rem;
       color: var(--muted);
-      text-align: center;
+      min-height: 16px;
+    }
+
+    .btn-slot-x {
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0 3px;
+      border-radius: 4px;
+    }
+
+    .btn-slot-x:hover,
+    .btn-slot-x:active {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
     }
 
     .slot-item.trailing select {
@@ -478,14 +503,15 @@
 
     <div class="panel">
       <div class="panel-header">
-        <div class="panel-title">Slot Selectors</div>
-        <div class="panel-badge" id="activeSlotsBadge">2 active · 24C / 24E</div>
-      </div>
-      <div class="slot-quick-actions">
-        <button type="button" class="btn-slot-add" id="addCornerBtn">+ Corner</button>
-        <button type="button" class="btn-slot-add" id="addEdgeBtn">+ Edge</button>
-        <button type="button" class="btn-slot-add" id="addRandomBtn">+ Random</button>
-        <button type="button" class="btn-slot-remove" id="removeLastSlotBtn">− Remove</button>
+        <div class="panel-title-group">
+          <div class="panel-title">Slots</div>
+          <div class="panel-badge" id="activeSlotsBadge">2 · 24C/24E</div>
+        </div>
+        <div class="slot-quick-pills">
+          <button type="button" class="btn-pill-add" id="addCornerBtn" title="Add Corner">+C</button>
+          <button type="button" class="btn-pill-add" id="addEdgeBtn" title="Add Edge">+E</button>
+          <button type="button" class="btn-pill-add" id="addRandomBtn" title="Add Random">+R</button>
+        </div>
       </div>
       <div class="slots-grid" id="slotsGrid"></div>
     </div>
@@ -612,7 +638,6 @@
     const randomOrientationEachTimeEl = document.getElementById("randomOrientationEachTime");
     const slotsGrid = document.getElementById("slotsGrid");
     const activeSlotsBadge = document.getElementById("activeSlotsBadge");
-    const removeLastSlotBtn = document.getElementById("removeLastSlotBtn");
     const cornersEditor = document.getElementById("cornersEditor");
     const edgesEditor = document.getElementById("edgesEditor");
     const cornerCountBadge = document.getElementById("cornerCountBadge");
@@ -690,8 +715,7 @@
       const eCount = parsePairLines(edgesEditor.value).length;
       cornerCountBadge.textContent = cCount;
       edgeCountBadge.textContent = eCount;
-      activeSlotsBadge.textContent = `${activeSlots.length} active · ${cCount}C / ${eCount}E`;
-      removeLastSlotBtn.disabled = activeSlots.length === 0;
+      activeSlotsBadge.textContent = `${activeSlots.length} · ${cCount}C/${eCount}E`;
     }
 
     function onSlotsChanged() {
@@ -710,8 +734,25 @@
         const wrap = document.createElement("div");
         wrap.className = "slot-item" + (isTrailing ? " trailing" : "");
 
+        const header = document.createElement("div");
+        header.className = "slot-header";
+
         const label = document.createElement("span");
         label.textContent = isTrailing ? `+ Slot ${idx + 1}` : `Slot ${idx + 1}`;
+        header.appendChild(label);
+
+        if (!isTrailing) {
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "btn-slot-x";
+          removeBtn.textContent = "×";
+          removeBtn.setAttribute("aria-label", `Remove Slot ${idx + 1}`);
+          removeBtn.addEventListener("click", () => {
+            activeSlots.splice(idx, 1);
+            onSlotsChanged();
+          });
+          header.appendChild(removeBtn);
+        }
 
         const sel = document.createElement("select");
         SLOT_OPTIONS.forEach(opt => {
@@ -738,7 +779,7 @@
           onSlotsChanged();
         });
 
-        wrap.appendChild(label);
+        wrap.appendChild(header);
         wrap.appendChild(sel);
         slotsGrid.appendChild(wrap);
       });
@@ -1177,13 +1218,6 @@
     document.getElementById("addRandomBtn").addEventListener("click", () => {
       activeSlots.push("random");
       onSlotsChanged();
-    });
-
-    removeLastSlotBtn.addEventListener("click", () => {
-      if (activeSlots.length > 0) {
-        activeSlots.pop();
-        onSlotsChanged();
-      }
     });
 
     modeNumBtn.addEventListener("click", () => setDisplayMode("numbers"));
